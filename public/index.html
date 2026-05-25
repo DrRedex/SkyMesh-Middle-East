@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SkyMesh Digital Twin — Airbus Fly Your Ideas 2026</title>
+  <meta name="description" content="Live 3D simulation of SkyMesh autonomous self-healing aeronautical MANET protocol over the UM688 corridor.">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- CesiumJS -->
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+
+  <style>
+    /* ── Reset & base ──────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:      hsl(225, 40%, 5%);
+      --glass-bg:  rgba(6, 12, 30, 0.82);
+      --glass-bdr: rgba(100, 180, 255, 0.10);
+      --cyan:      hsl(185, 95%, 52%);
+      --red:       hsl(351, 90%, 58%);
+      --green:     hsl(145, 72%, 48%);
+      --amber:     hsl(38,  90%, 56%);
+      --text:      rgba(220, 235, 255, 0.90);
+      --muted:     rgba(160, 190, 230, 0.55);
+      --blur:      blur(18px);
+      --radius:    14px;
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-ui:   'Outfit', sans-serif;
+    }
+
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--navy); color: var(--text); font-family: var(--font-ui); }
+
+    /* ── Cesium container ──────────────────────────────────────── */
+    #cesiumContainer { position: fixed; inset: 0; }
+
+    /* ── Glass card mixin ──────────────────────────────────────── */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-bdr);
+      border-radius: var(--radius);
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       DASHBOARD — top-right
+    ══════════════════════════════════════════════════════════ */
+    #dashboard {
+      position: fixed;
+      top: 20px; right: 20px;
+      width: 400px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    /* Header card */
+    .dash-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+    }
+    .dash-header .logo-wrap {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .logo-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, var(--cyan), #a0d4ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .logo-sub {
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    #utc-clock {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Status badge */
+    #status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transition: all 0.4s ease;
+    }
+    #status-badge.nominal {
+      background: rgba(0, 220, 110, 0.12);
+      color: var(--green);
+      border: 1px solid rgba(0, 220, 110, 0.30);
+    }
+    #status-badge.jamming {
+      background: rgba(255, 50, 70, 0.12);
+      color: var(--red);
+      border: 1px solid rgba(255, 50, 70, 0.35);
+      animation: blink 0.9s ease-in-out infinite;
+    }
+    #status-badge.skymesh {
+      background: rgba(0, 220, 255, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 220, 255, 0.35);
+      animation: glow-pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes blink       { 0%,100%{opacity:1} 50%{opacity:0.25} }
+    @keyframes glow-pulse  { 0%,100%{opacity:1} 50%{opacity:0.65} }
+    @keyframes slide-up    { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+    @keyframes fade-in     { from{opacity:0} to{opacity:1} }
+
+    /* Stats row */
+    .dash-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      padding: 12px 18px;
+    }
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 4px;
+      border-right: 1px solid var(--glass-bdr);
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1;
+      transition: color 0.4s;
+    }
+    .stat-val.red   { color: var(--red); }
+    .stat-val.cyan  { color: var(--cyan); }
+    .stat-label {
+      font-size: 9px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-align: center;
+    }
+
+    /* Phase bar */
+    .phase-card {
+      padding: 11px 18px;
+    }
+    .phase-label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 7px;
+    }
+    .phase-steps {
+      display: flex;
+      gap: 5px;
+    }
+    .phase-step {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.08);
+      transition: background 0.5s ease;
+    }
+    .phase-step.active   { background: var(--cyan); box-shadow: 0 0 8px rgba(0,220,255,0.5); }
+    .phase-step.done     { background: rgba(0,220,255,0.35); }
+    .phase-step.alert    { background: var(--red);  box-shadow: 0 0 8px rgba(255,50,70,0.5); }
+    .phase-desc {
+      font-size: 11px;
+      color: var(--text);
+      margin-top: 6px;
+      font-weight: 500;
+    }
+
+    /* FlowMon panel */
+    .flowmon-card {
+      padding: 11px 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .fm-item { display: flex; flex-direction: column; gap: 2px; }
+    .fm-val  { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--cyan); }
+    .fm-lbl  { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    /* ══════════════════════════════════════════════════════════
+       ECONOMICS PANEL — bottom-center, slides up
+    ══════════════════════════════════════════════════════════ */
+    #economics-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(240px);
+      opacity: 0;
+      width: 720px;
+      z-index: 100;
+      transition: transform 0.6s cubic-bezier(0.22,1,0.36,1), opacity 0.5s ease;
+      pointer-events: none;
+    }
+    #economics-panel.visible {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    .econ-inner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 16px;
+    }
+    .econ-card {
+      padding: 14px 16px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .econ-card.red-card  { background: rgba(255,50,70,0.08);  border: 1px solid rgba(255,50,70,0.25); }
+    .econ-card.green-card{ background: rgba(0,210,100,0.08);  border: 1px solid rgba(0,210,100,0.25); }
+    .econ-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .red-card  .econ-title { color: var(--red);   }
+    .green-card .econ-title { color: var(--green); }
+    .econ-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .econ-lbl {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+    }
+    .econ-num {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .econ-row.highlight .econ-num {
+      font-size: 18px;
+    }
+    .red-card   .econ-row.highlight .econ-num { color: var(--red);   }
+    .green-card .econ-row.highlight .econ-num { color: var(--green); }
+    .econ-unit { font-size: 10px; color: var(--muted); margin-left: 2px; }
+
+    /* ══════════════════════════════════════════════════════════
+       MINI-MAP — bottom-left
+    ══════════════════════════════════════════════════════════ */
+    #minimap-wrap {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      z-index: 100;
+      padding: 10px;
+      width: 256px;
+      pointer-events: none;
+    }
+    .minimap-title {
+      font-size: 9px;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 7px;
+    }
+    #minimap-svg {
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    /* ── Cesium credit hide ─────────────────────────────────── */
+    .cesium-credit-container,
+    .cesium-widget-credits { display: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════
+     3D GLOBE
+══════════════════════════════════════════════════════════════ -->
+<div id="cesiumContainer"></div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     DASHBOARD OVERLAY
+══════════════════════════════════════════════════════════════ -->
+<div id="dashboard">
+
+  <!-- Header -->
+  <div class="glass dash-header">
+    <div class="logo-wrap">
+      <span class="logo-title">⬡ SkyMesh Digital Twin</span>
+      <span class="logo-sub">Airbus Fly Your Ideas 2026 · UM688 Corridor</span>
+    </div>
+    <div id="status-badge" class="nominal">● NOMINAL</div>
+    <div id="utc-clock">--:--:-- UTC</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="glass dash-stats">
+    <div class="stat-item">
+      <div class="stat-val" id="stat-flights">35</div>
+      <div class="stat-label">Active Flights</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-jammed">0</div>
+      <div class="stat-label">Dark Zone</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-links">0</div>
+      <div class="stat-label">Mesh Links</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-doppler">8.2</div>
+      <div class="stat-label">Δf kHz @ 5GHz</div>
+    </div>
+  </div>
+
+  <!-- Phase indicator -->
+  <div class="glass phase-card">
+    <div class="phase-label">Presentation Phase</div>
+    <div class="phase-steps">
+      <div class="phase-step active" id="phase-1"></div>
+      <div class="phase-step" id="phase-2"></div>
+      <div class="phase-step" id="phase-3"></div>
+      <div class="phase-step" id="phase-4"></div>
+    </div>
+    <div class="phase-desc" id="phase-desc">Phase 1 — Baseline Reality: Nominal network, all SATCOM links operational</div>
+  </div>
+
+  <!-- NS-3 FlowMon metrics -->
+  <div class="glass flowmon-card">
+    <div class="fm-item">
+      <div class="fm-val" id="fm-delay">—</div>
+      <div class="fm-lbl">Link Latency (ms)</div>
+    </div>
+    <div class="fm-item">
+      <div class="fm-val" id="fm-tput">—</div>
+      <div class="fm-lbl">Throughput (Mbps)</div>
+    </div>
+    <div class="fm-item">
+      <div class="fm-val" id="fm-loss">—</div>
+      <div class="fm-lbl">Packet Loss (%)</div>
+    </div>
+  </div>
+
+</div><!-- #dashboard -->
+
+<!-- ══════════════════════════════════════════════════════════════
+     ECONOMICS PANEL
+══════════════════════════════════════════════════════════════ -->
+<div id="economics-panel">
+  <div class="glass econ-inner">
+
+    <div class="econ-card red-card">
+      <div class="econ-title">🔴 Legacy Reroute Penalty</div>
+      <div class="econ-row">
+        <span class="econ-lbl">Extra Distance</span>
+        <span><span class="econ-num" id="e-km">0</span><span class="econ-unit">km</span></span>
+      </div>
+      <div class="econ-row">
+        <span class="econ-lbl">Fuel Burned</span>
+        <span><span class="econ-num" id="e-fuel">0</span><span class="econ-unit">gal</span></span>
+      </div>
+      <div class="econ-row highlight">
+        <span class="econ-lbl">CO₂ Emitted</span>
+        <span><span class="econ-num" id="e-co2">0.00</span><span class="econ-unit">t</span></span>
+      </div>
+      <div class="econ-row">
+        <span class="econ-lbl">Est. Fleet Cost</span>
+        <span><span class="econ-num">$</span><span class="econ-num" id="e-cost">0</span></span>
+      </div>
+    </div>
+
+    <div class="econ-card green-card">
+      <div class="econ-title">🟢 SkyMesh Savings</div>
+      <div class="econ-row">
+        <span class="econ-lbl">Routes Avoided</span>
+        <span><span class="econ-num" id="s-routes">0.0</span></span>
+      </div>
+      <div class="econ-row">
+        <span class="econ-lbl">Fuel Saved</span>
+        <span><span class="econ-num" id="s-fuel">0</span><span class="econ-unit">gal</span></span>
+      </div>
+      <div class="econ-row highlight">
+        <span class="econ-lbl">CO₂ Prevented</span>
+        <span><span class="econ-num" id="s-co2">0.00</span><span class="econ-unit">t</span></span>
+      </div>
+      <div class="econ-row">
+        <span class="econ-lbl">Cost Saved</span>
+        <span><span class="econ-num">$</span><span class="econ-num" id="s-cost">0</span></span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MINI-MAP
+══════════════════════════════════════════════════════════════ -->
+<div id="minimap-wrap" class="glass">
+  <div class="minimap-title">UM688 Region Overview</div>
+  <svg id="minimap-svg" width="236" height="170" viewBox="0 0 236 170" xmlns="http://www.w3.org/2000/svg">
+    <!-- Background -->
+    <rect width="236" height="170" fill="#04091a" rx="6"/>
+
+    <!-- Grid lines (subtle) -->
+    <line x1="0" y1="57" x2="236" y2="57" stroke="rgba(100,140,200,0.06)" stroke-width="1"/>
+    <line x1="0" y1="114" x2="236" y2="114" stroke="rgba(100,140,200,0.06)" stroke-width="1"/>
+    <line x1="79" y1="0" x2="79" y2="170" stroke="rgba(100,140,200,0.06)" stroke-width="1"/>
+    <line x1="158" y1="0" x2="158" y2="170" stroke="rgba(100,140,200,0.06)" stroke-width="1"/>
+
+    <!-- Airway UM688 (amber dashed) — waypoints projected to SVG coords -->
+    <!-- Projection: x=(lon-28)/37*236, y=(42-lat)/21*170 -->
+    <polyline id="um688-line"
+      points="26,29 49,42 64,55 77,68 88,81 101,90 117,103 133,120 175,141"
+      fill="none" stroke="#ffa500" stroke-width="1.5" stroke-dasharray="5,3" opacity="0.75"/>
+    <text x="95" y="86" fill="#ffa500" font-size="7" font-family="Outfit,sans-serif" opacity="0.85">UM688</text>
+
+    <!-- Airport dots -->
+    <!-- LTFM Istanbul  (41.27,28.75) → (4.8, 6.6)  -->
+    <circle cx="5"   cy="7"   r="2.5" fill="#5c9fe8" opacity="0.8"/>
+    <text x="8"   y="10"  fill="#5c9fe8" font-size="6" font-family="Outfit,sans-serif" opacity="0.75">LTFM</text>
+    <!-- HECA Cairo     (30.12,31.41) → (21.7,101.6) -->
+    <circle cx="22"  cy="102" r="2.5" fill="#5c9fe8" opacity="0.8"/>
+    <text x="25"  y="105" fill="#5c9fe8" font-size="6" font-family="Outfit,sans-serif" opacity="0.75">HECA</text>
+    <!-- LLBG Tel Aviv  (32.01,34.89) → (44.3,85.7)  -->
+    <circle cx="44"  cy="86"  r="2.5" fill="#5c9fe8" opacity="0.8"/>
+    <text x="47"  y="89"  fill="#5c9fe8" font-size="6" font-family="Outfit,sans-serif" opacity="0.75">LLBG</text>
+    <!-- ORBI Baghdad   (33.26,44.23) → (104.3,73.8) -->
+    <circle cx="104" cy="74"  r="2.5" fill="#5c9fe8" opacity="0.8"/>
+    <text x="107" y="77"  fill="#5c9fe8" font-size="6" font-family="Outfit,sans-serif" opacity="0.75">ORBI</text>
+    <!-- OKBK Kuwait    (29.23,47.98) → (127.8,109.7)-->
+    <circle cx="128" cy="110" r="2.5" fill="#5c9fe8" opacity="0.8"/>
+    <text x="131" y="113" fill="#5c9fe8" font-size="6" font-family="Outfit,sans-serif" opacity="0.75">OKBK</text>
+    <!-- OEDF Riyadh    (24.96,46.70) → (119.7,145.9)-->
+    <circle cx="120" cy="146" r="2.5" fill="#5c9fe8" opacity="0.8"/>
+    <text x="108" y="155" fill="#5c9fe8" font-size="6" font-family="Outfit,sans-serif" opacity="0.75">OEDF</text>
+    <!-- OMDB Dubai     (25.25,55.36) → (177.1,143.4)-->
+    <circle cx="177" cy="143" r="2.5" fill="#5c9fe8" opacity="0.8"/>
+    <text x="180" y="146" fill="#5c9fe8" font-size="6" font-family="Outfit,sans-serif" opacity="0.75">OMDB</text>
+
+    <!-- Jamming dome circle (shown when active) -->
+    <!-- Dome centre (33.3, 44.4) → (105, 72.6); radius 555.6km ≈ 38px -->
+    <circle id="mm-dome" cx="105" cy="73" r="38"
+      fill="rgba(255,50,70,0.07)" stroke="rgba(255,50,70,0.5)" stroke-width="1"
+      opacity="0" style="transition:opacity 0.5s"/>
+
+    <!-- Dynamic layer (aircraft + mesh links added by JS) -->
+    <g id="mm-dynamic"></g>
+  </svg>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════════════════════════════ -->
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Cesium.js"></script>
+<script>
+'use strict';
+
+(async () => { // async IIFE — required for top-level `await` (Google Maps Ion layer)
+
+// ── Cesium Ion token — REQUIRED for Google Maps imagery (asset 3830186) ───────
+// Get your free token at: https://ion.cesium.com
+Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI5ZTk5NzAyZC1mNDUxLTRhZTYtYmVjYS0xNzhiYmZlNmEyMjQiLCJpZCI6NDM1NDYxLCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3Nzk1MzU0MDd9.53ZGfv05Kd6PCB74PBmFz-xGq33eEHl0_sgI6q16hwE';
+
+// ══════════════════════════════════════════════════════════════════════
+// CESIUM VIEWER INITIALISATION
+// ══════════════════════════════════════════════════════════════════════
+const viewer = new Cesium.Viewer('cesiumContainer', {
+  // No imageryProvider here — Google Maps layer added asynchronously below
+  terrainProvider    : new Cesium.EllipsoidTerrainProvider(),
+  baseLayerPicker    : false,
+  geocoder           : false,
+  homeButton         : false,
+  sceneModePicker    : false,
+  navigationHelpButton: false,
+  animation          : false,
+  timeline           : false,
+  fullscreenButton   : false,
+  vrButton           : false,
+  selectionIndicator : false,
+  infoBox            : false,
+  skyBox             : false,
+  skyAtmosphere      : false,
+});
+
+// ── Google Maps 2D imagery via Cesium Ion (asset 3830186) ──────────
+// Replaces default imagery; await required — hence the async IIFE wrapper.
+viewer.imageryLayers.removeAll();
+try {
+  const _googleLayer = viewer.imageryLayers.addImageryProvider(
+    await Cesium.IonImageryProvider.fromAssetId(3830186),
+  );
+} catch (error) {
+  console.warn('[Cesium] Google Maps 2D Contour imagery failed to load, falling back to default World Imagery:', error);
+  try {
+    const _fallbackLayer = viewer.imageryLayers.addImageryProvider(
+      await Cesium.IonImageryProvider.fromAssetId(1) // Default Bing Maps imagery
+    );
+  } catch (err) {
+    console.error('[Cesium] Fallback world imagery also failed:', err);
+    try {
+      viewer.imageryLayers.addImageryProvider(
+        new Cesium.OpenStreetMapImageryProvider({
+          url: 'https://a.tile.openstreetmap.org/'
+        })
+      );
+    } catch (_) {}
+  }
+}
+
+// Globe tweaks
+viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#030712');
+viewer.scene.globe.enableLighting = false;
+try { viewer.creditContainer.style.display = 'none'; } catch(_){}
+
+// Initial camera — cinematic view over UM688 corridor
+viewer.camera.flyTo({
+  destination : Cesium.Cartesian3.fromDegrees(44.0, 31.5, 2700000),
+  orientation : { heading: 0, pitch: -Math.PI/2.6, roll: 0 },
+  duration    : 2.5,
+});
+
+// ══════════════════════════════════════════════════════════════════════
+// GEOGRAPHIC CONTEXT LAYERS (static — drawn once)
+// ══════════════════════════════════════════════════════════════════════
+
+// ── Airway UM688 (amber dashed) ─────────────────────────────────────
+const UM688_COORDS = [
+  [32.0, 38.5], [35.5, 37.0], [37.8, 35.5], [39.8, 34.0],
+  [41.5, 32.5], [43.5, 31.5], [46.0, 30.0], [48.5, 28.0], [55.0, 25.5]
+];
+viewer.entities.add({
+  id: 'airway_um688',
+  polyline: {
+    positions : Cesium.Cartesian3.fromDegreesArray(UM688_COORDS.flatMap(([lon,lat]) => [lon,lat])),
+    width     : 2,
+    material  : new Cesium.PolylineDashMaterialProperty({
+      color    : Cesium.Color.fromCssColorString('#ffa500').withAlpha(0.7),
+      dashLength: 12,
+      gapColor : Cesium.Color.TRANSPARENT,
+    }),
+    clampToGround: false,
+  }
+});
+
+// UM688 label
+viewer.entities.add({
+  id      : 'um688_label',
+  position: Cesium.Cartesian3.fromDegrees(43.5, 31.5, 12000),
+  label   : {
+    text           : 'Airway UM688',
+    font           : '13px Outfit, sans-serif',
+    fillColor      : Cesium.Color.fromCssColorString('#ffa500').withAlpha(0.9),
+    outlineColor   : Cesium.Color.BLACK.withAlpha(0.6),
+    outlineWidth   : 2,
+    style          : Cesium.LabelStyle.FILL_AND_OUTLINE,
+    showBackground : false,
+    pixelOffset    : new Cesium.Cartesian2(0, 0),
+    scale          : 1.0,
+  }
+});
+
+// ── Airport markers ─────────────────────────────────────────────────
+const AIRPORTS = [
+  { id:'ltfm', name:'LTFM', lat:41.27, lon:28.75 },
+  { id:'heca', name:'HECA', lat:30.12, lon:31.41 },
+  { id:'llbg', name:'LLBG', lat:32.01, lon:34.89 },
+  { id:'orbi', name:'ORBI', lat:33.26, lon:44.23 },
+  { id:'okbk', name:'OKBK', lat:29.23, lon:47.98 },
+  { id:'oedf', name:'OEDF', lat:24.96, lon:46.70 },
+  { id:'omdb', name:'OMDB', lat:25.25, lon:55.36 },
+  { id:'ojai', name:'OJAI', lat:24.43, lon:54.65 },
+];
+AIRPORTS.forEach(a => {
+  viewer.entities.add({
+    id      : `apt_${a.id}`,
+    position: Cesium.Cartesian3.fromDegrees(a.lon, a.lat, 0),
+    point   : { pixelSize: 4, color: Cesium.Color.fromCssColorString('#5c9fe8').withAlpha(0.9), outlineColor: Cesium.Color.BLACK.withAlpha(0.5), outlineWidth: 1 },
+    label   : {
+      text           : a.name,
+      font           : '10px JetBrains Mono, monospace',
+      fillColor      : Cesium.Color.fromCssColorString('#5c9fe8').withAlpha(0.8),
+      outlineColor   : Cesium.Color.BLACK.withAlpha(0.6),
+      outlineWidth   : 1,
+      style          : Cesium.LabelStyle.FILL_AND_OUTLINE,
+      pixelOffset    : new Cesium.Cartesian2(8, 0),
+      scale          : 0.85,
+    }
+  });
+});
+
+// ── Jamming dome (hidden until JAMMING state) ────────────────────────
+viewer.entities.add({
+  id      : 'jamming_dome',
+  position: Cesium.Cartesian3.fromDegrees(44.4, 33.3),
+  ellipsoid: {
+    radii       : new Cesium.Cartesian3(555600, 555600, 555600), // 555.6 km
+    material    : Cesium.Color.RED.withAlpha(0.06),
+    outline     : true,
+    outlineColor: Cesium.Color.fromCssColorString('#ff3344').withAlpha(0.55),
+    outlineWidth: 2,
+    show        : false,
+  }
+});
+
+// Dome ring label
+viewer.entities.add({
+  id      : 'dome_label',
+  position: Cesium.Cartesian3.fromDegrees(44.4, 38.9, 50000),
+  label   : {
+    text           : 'GNSS/SATCOM\nJamming Zone\n300 NM radius',
+    font           : '12px Outfit, sans-serif',
+    fillColor      : Cesium.Color.fromCssColorString('#ff3344').withAlpha(0.9),
+    outlineColor   : Cesium.Color.BLACK.withAlpha(0.7),
+    outlineWidth   : 2,
+    style          : Cesium.LabelStyle.FILL_AND_OUTLINE,
+    showBackground : true,
+    backgroundColor: new Cesium.Color(0.15, 0.02, 0.04, 0.7),
+    scale          : 0.9,
+    show           : false,
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════
+// AIRCRAFT ICON FACTORY (HTML5 Canvas → PNG data URL)
+// ══════════════════════════════════════════════════════════════════════
+function makePlaneIcon(color, glowColor) {
+  const C = document.createElement('canvas');
+  C.width = C.height = 40;
+  const ctx = C.getContext('2d');
+
+  if (glowColor) {
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur  = 10;
+  }
+
+  ctx.save();
+  ctx.translate(20, 20);
+  ctx.fillStyle = color;
+
+  // Fuselage
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 3.2, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wings
+  ctx.beginPath();
+  ctx.moveTo(-14, 3); ctx.lineTo(14, 3);
+  ctx.lineTo(9, -2); ctx.lineTo(-9, -2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Tail fin
+  ctx.beginPath();
+  ctx.moveTo(-6, 10); ctx.lineTo(6, 10);
+  ctx.lineTo(4, 6);   ctx.lineTo(-4, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+  return C.toDataURL();
+}
+
+const ICONS = {
+  normal: makePlaneIcon('#c8d8ff', null),
+  jammed: makePlaneIcon('#ff4455', '#ff3344'),
+  mesh  : makePlaneIcon('#00e5ff', '#00ccff'),
+};
+
+// ══════════════════════════════════════════════════════════════════════
+// ENTITY POOLS
+// ══════════════════════════════════════════════════════════════════════
+const satcomEntities = new Map();  // icao → entity
+const manetEntities  = new Map();  // "a||b" → entity
+let   flightMap      = new Map();  // icao → flight data
+let   currentState   = 'NOMINAL';
+let   currentJammed  = new Set();
+
+// ── Aircraft entities ───────────────────────────────────────────────
+function getOrCreateAircraft(f) {
+  const id = `ac_${f.icao}`;
+  if (!viewer.entities.getById(id)) {
+    viewer.entities.add({
+      id,
+      position: Cesium.Cartesian3.fromDegrees(f.lon, f.lat, f.alt * 0.3048),
+      billboard: {
+        image            : ICONS.normal,
+        scale            : 0.75,
+        rotation         : 0,
+        alignedAxis      : Cesium.Cartesian3.ZERO,
+        verticalOrigin   : Cesium.VerticalOrigin.CENTER,
+        horizontalOrigin : Cesium.HorizontalOrigin.CENTER,
+        heightReference  : Cesium.HeightReference.NONE,
+      },
+      label: {
+        text           : f.callsign,
+        font           : '10px JetBrains Mono, monospace',
+        fillColor      : Cesium.Color.WHITE.withAlpha(0.85),
+        outlineColor   : Cesium.Color.BLACK.withAlpha(0.5),
+        outlineWidth   : 1,
+        style          : Cesium.LabelStyle.FILL_AND_OUTLINE,
+        pixelOffset    : new Cesium.Cartesian2(0, -22),
+        scale          : 0.9,
+        showBackground : true,
+        backgroundColor: new Cesium.Color(0.04, 0.07, 0.18, 0.75),
+        backgroundPadding: new Cesium.Cartesian2(4,3),
+      }
+    });
+  }
+}
+
+function updateAircraftEntities(flights, jammed, meshSet) {
+  for (const f of flights) {
+    getOrCreateAircraft(f);
+    const entity = viewer.entities.getById(`ac_${f.icao}`);
+    if (!entity) continue;
+
+    const altM   = f.alt * 0.3048;
+    entity.position = Cesium.Cartesian3.fromDegrees(f.lon, f.lat, altM);
+    entity.billboard.rotation = -f.hdg * Math.PI / 180;
+
+    const isJammed = jammed.has(f.icao);
+    const isMesh   = meshSet.has(f.icao) && currentState === 'SKYMESH';
+    entity.billboard.image =
+      isMesh   ? ICONS.mesh   :
+      isJammed ? ICONS.jammed :
+                 ICONS.normal;
+  }
+}
+
+// ── SATCOM link entities (green verticals) ──────────────────────────
+function updateSatcomLinks(flights, jammed) {
+  for (const f of flights) {
+    const altM   = f.alt * 0.3048;
+    const posBot = Cesium.Cartesian3.fromDegrees(f.lon, f.lat, altM);
+    const posTop = Cesium.Cartesian3.fromDegrees(f.lon, f.lat, altM + 180000);
+    const show   = currentState === 'NOMINAL' || !jammed.has(f.icao);
+
+    let entity = satcomEntities.get(f.icao);
+    if (!entity) {
+      entity = viewer.entities.add({
+        polyline: {
+          positions: [posBot, posTop],
+          width    : 1.2,
+          material : Cesium.Color.fromCssColorString('#00ff88').withAlpha(0.5),
+          show     : show,
+        }
+      });
+      satcomEntities.set(f.icao, entity);
+    } else {
+      entity.polyline.positions = [posBot, posTop];
+      entity.polyline.show      = show;
+    }
+  }
+}
+
+// ── MANET link entities (glowing cyan polylines) ────────────────────
+function updateManetLinks(links) {
+  const currentKeys = new Set(links.map(l => [l.a, l.b].sort().join('||')));
+
+  // Remove stale links
+  for (const [key, entity] of manetEntities) {
+    if (!currentKeys.has(key)) {
+      viewer.entities.remove(entity);
+      manetEntities.delete(key);
+    }
+  }
+
+  // Add / update active links
+  for (const link of links) {
+    const key = [link.a, link.b].sort().join('||');
+    const fa  = flightMap.get(link.a);
+    const fb  = flightMap.get(link.b);
+    if (!fa || !fb) continue;
+
+    const posA = Cesium.Cartesian3.fromDegrees(fa.lon, fa.lat, fa.alt * 0.3048);
+    const posB = Cesium.Cartesian3.fromDegrees(fb.lon, fb.lat, fb.alt * 0.3048);
+
+    if (manetEntities.has(key)) {
+      manetEntities.get(key).polyline.positions = [posA, posB];
+    } else {
+      const entity = viewer.entities.add({
+        polyline: {
+          positions: [posA, posB],
+          width    : 3,
+          material : new Cesium.PolylineGlowMaterialProperty({
+            color     : Cesium.Color.fromCssColorString('#00e5ff').withAlpha(0.92),
+            glowPower : 0.4,
+            taperPower: 1.0,
+          }),
+        }
+      });
+      manetEntities.set(key, entity);
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// STATE TRANSITION HELPERS
+// ══════════════════════════════════════════════════════════════════════
+function applyState(state) {
+  currentState = state;
+
+  // Status badge
+  const badge = document.getElementById('status-badge');
+  badge.className = state.toLowerCase();
+  badge.textContent =
+    state === 'NOMINAL'  ? '● NOMINAL'        :
+    state === 'JAMMING'  ? '⚡ COMPROMISED'   :
+                           '◈ MESH ACTIVE';
+
+  // Dome visibility
+  const dome = viewer.entities.getById('jamming_dome');
+  if (dome) dome.ellipsoid.show = state !== 'NOMINAL';
+
+  const domeLbl = viewer.entities.getById('dome_label');
+  if (domeLbl) domeLbl.label.show = state !== 'NOMINAL';
+
+  // Mini-map dome
+  const mmDome = document.getElementById('mm-dome');
+  mmDome.setAttribute('opacity', state !== 'NOMINAL' ? '1' : '0');
+
+  // Economics panel
+  const ep = document.getElementById('economics-panel');
+  if (state !== 'NOMINAL') ep.classList.add('visible');
+  else                      ep.classList.remove('visible');
+
+  // Stat colours
+  const jStat = document.getElementById('stat-jammed');
+  const lStat = document.getElementById('stat-links');
+  jStat.className = 'stat-val' + (state !== 'NOMINAL' ? ' red'  : '');
+  lStat.className = 'stat-val' + (state === 'SKYMESH' ? ' cyan' : '');
+
+  // Phase steps
+  updatePhaseUI(state);
+
+  // FlowMon metrics — simulated NS-3 values per state
+  updateFlowMon(state);
+}
+
+function updatePhaseUI(state) {
+  const steps = ['phase-1','phase-2','phase-3','phase-4'];
+  const desc  = document.getElementById('phase-desc');
+
+  if (state === 'NOMINAL') {
+    steps.forEach((id,i) => { document.getElementById(id).className = 'phase-step' + (i===0?' active':''); });
+    desc.textContent = 'Phase 1 — Baseline Reality: All SATCOM links operational';
+  } else if (state === 'JAMMING') {
+    document.getElementById('phase-1').className = 'phase-step done';
+    document.getElementById('phase-2').className = 'phase-step alert';
+    document.getElementById('phase-3').className = 'phase-step';
+    document.getElementById('phase-4').className = 'phase-step';
+    desc.textContent = 'Phase 2 — Threat Injection: GNSS/SATCOM jamming active · Legacy reroute penalty accumulating';
+  } else if (state === 'SKYMESH') {
+    document.getElementById('phase-1').className = 'phase-step done';
+    document.getElementById('phase-2').className = 'phase-step done';
+    document.getElementById('phase-3').className = 'phase-step active';
+    document.getElementById('phase-4').className = 'phase-step';
+    desc.textContent = 'Phase 3 — SkyMesh Active: Autonomous MANET mesh formed · Direct routes preserved';
+  }
+}
+
+function updateFlowMon(state) {
+  const delay = document.getElementById('fm-delay');
+  const tput  = document.getElementById('fm-tput');
+  const loss  = document.getElementById('fm-loss');
+  if (state === 'NOMINAL') {
+    delay.textContent = '—'; tput.textContent = '—'; loss.textContent = '—';
+  } else if (state === 'JAMMING') {
+    delay.textContent = '—'; tput.textContent = '—'; loss.textContent = '100%';
+  } else {
+    // SKYMESH — simulated NS-3 FlowMon output values
+    delay.textContent = (12 + Math.random() * 6).toFixed(1);
+    tput.textContent  = (55 + Math.random() * 30).toFixed(1);
+    loss.textContent  = (Math.random() * 1.5).toFixed(2);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// MINI-MAP UPDATE
+// ══════════════════════════════════════════════════════════════════════
+// Projection: lon [28,65] → x [0,236],  lat [21,42] → y [170,0]
+function proj(lat, lon) {
+  return {
+    x: ((lon - 28) / 37) * 236,
+    y: ((42 - lat) / 21) * 170,
+  };
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function mkSVG(tag, attrs) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function updateMinimap(flights, jammed, links) {
+  const dyn = document.getElementById('mm-dynamic');
+  while (dyn.firstChild) dyn.removeChild(dyn.firstChild);
+
+  // MANET links
+  for (const link of links) {
+    const fa = flightMap.get(link.a), fb = flightMap.get(link.b);
+    if (!fa || !fb) continue;
+    const pa = proj(fa.lat, fa.lon), pb = proj(fb.lat, fb.lon);
+    dyn.appendChild(mkSVG('line', {
+      x1: pa.x.toFixed(1), y1: pa.y.toFixed(1),
+      x2: pb.x.toFixed(1), y2: pb.y.toFixed(1),
+      stroke: '#00e5ff', 'stroke-width': '1', opacity: '0.65',
+    }));
+  }
+
+  // Aircraft dots
+  for (const f of flights) {
+    const p = proj(f.lat, f.lon);
+    const isJammed = jammed.has(f.icao);
+    const isMesh   = links.some(l => l.a === f.icao || l.b === f.icao);
+    const fill = isMesh && currentState === 'SKYMESH' ? '#00e5ff'
+               : isJammed                             ? '#ff4455'
+               :                                        '#c8d8ff';
+    dyn.appendChild(mkSVG('circle', {
+      cx: p.x.toFixed(1), cy: p.y.toFixed(1),
+      r: '2.5', fill, opacity: '0.9',
+    }));
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// ECONOMIC COUNTER ANIMATION
+// ══════════════════════════════════════════════════════════════════════
+const displayed = { extraKm:0, fuelGallons:0, co2Tonnes:0, delayCostUsd:0,
+                    routesAvoided:0, fuelSaved:0, co2Prevented:0, costSaved:0 };
+const target    = { ...displayed };
+const IDS = {
+  extraKm     : 'e-km',
+  fuelGallons : 'e-fuel',
+  co2Tonnes   : 'e-co2',
+  delayCostUsd: 'e-cost',
+  routesAvoided: 's-routes',
+  fuelSaved   : 's-fuel',
+  co2Prevented: 's-co2',
+  costSaved   : 's-cost',
+};
+
+function fmt(key, val) {
+  if (key.includes('Tonnes') || key.includes('Prevented')) return val.toFixed(2);
+  if (key.includes('routes') || key.includes('Avoided'))    return val.toFixed(1);
+  return Math.round(val).toLocaleString();
+}
+
+function animateCounters() {
+  const EASE = 0.12;
+  for (const key of Object.keys(displayed)) {
+    displayed[key] += (target[key] - displayed[key]) * EASE;
+    const el = document.getElementById(IDS[key]);
+    if (el) el.textContent = fmt(key, displayed[key]);
+  }
+  requestAnimationFrame(animateCounters);
+}
+requestAnimationFrame(animateCounters);
+
+// ══════════════════════════════════════════════════════════════════════
+// UTC CLOCK
+// ══════════════════════════════════════════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  const hh  = String(now.getUTCHours()).padStart(2,'0');
+  const mm  = String(now.getUTCMinutes()).padStart(2,'0');
+  const ss  = String(now.getUTCSeconds()).padStart(2,'0');
+  document.getElementById('utc-clock').textContent = `${hh}:${mm}:${ss} UTC`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// FlowMon stats drift while SKYMESH is active
+setInterval(() => {
+  if (currentState === 'SKYMESH') updateFlowMon('SKYMESH');
+}, 2000);
+
+// ══════════════════════════════════════════════════════════════════════
+// WEBSOCKET CLIENT
+// ══════════════════════════════════════════════════════════════════════
+function connectWS() {
+  const ws = new WebSocket(`ws://${location.host}`);
+
+  ws.onopen = () => console.log('[WS] Connected to SkyMesh server');
+
+  ws.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+
+    if (msg.type === 'STATE_CHANGE') {
+      applyState(msg.state);
+      if (msg.state === 'NOMINAL') {
+        // Clear MANET links
+        for (const [, e] of manetEntities) viewer.entities.remove(e);
+        manetEntities.clear();
+        // Reset economics targets
+        for (const k of Object.keys(target)) target[k] = 0;
+      }
+      return;
+    }
+
+    if (msg.type !== 'UPDATE') return;
+
+    // Rebuild flight map
+    flightMap.clear();
+    for (const f of msg.flights) flightMap.set(f.icao, f);
+
+    const jammed  = new Set(msg.jammed);
+    const links   = msg.links || [];
+    const meshSet = new Set(links.flatMap(l => [l.a, l.b]));
+    currentJammed = jammed;
+
+    // Update 3D entities
+    updateAircraftEntities(msg.flights, jammed, meshSet);
+    updateSatcomLinks(msg.flights, jammed);
+    updateManetLinks(links);
+
+    // Update mini-map
+    updateMinimap(msg.flights, jammed, links);
+
+    // Update dashboard stats
+    const m = msg.metrics;
+    document.getElementById('stat-flights').textContent = m.totalFlights;
+    document.getElementById('stat-jammed').textContent  = m.jammedCount;
+    document.getElementById('stat-links').textContent   = m.linkCount;
+    document.getElementById('stat-doppler').textContent = m.dopplerKHz.toFixed(1);
+
+    // Update economics targets (animation loop will ease toward them)
+    if (m.economics) {
+      Object.assign(target, m.economics);
+    }
+  };
+
+  ws.onclose = () => {
+    console.log('[WS] Connection lost — retrying in 3s…');
+    setTimeout(connectWS, 3000);
+  };
+
+  ws.onerror = err => console.error('[WS] Error:', err);
+}
+
+connectWS();
+
+})(); // end async IIFE
+</script>
+</body>
+</html>

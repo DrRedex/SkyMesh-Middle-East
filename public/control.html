@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SkyMesh Control Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:   hsl(225, 40%, 4%);
+      --panel:  rgba(8, 15, 35, 0.95);
+      --bdr:    rgba(100,180,255,0.10);
+      --cyan:   hsl(185, 95%, 52%);
+      --red:    hsl(351, 90%, 58%);
+      --green:  hsl(145, 72%, 48%);
+      --amber:  hsl(38,  90%, 56%);
+      --text:   rgba(220,235,255,0.90);
+      --muted:  rgba(160,190,230,0.55);
+      --mono:   'JetBrains Mono', monospace;
+      --ui:     'Outfit', sans-serif;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--navy);
+      background-image:
+        radial-gradient(ellipse 60% 50% at 50% -10%, rgba(0,180,255,0.10) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 30% at 80% 100%, rgba(0,100,255,0.06) 0%, transparent 60%);
+      color: var(--text);
+      font-family: var(--ui);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 24px 40px;
+      gap: 24px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      max-width: 640px;
+    }
+    .header-logo {
+      font-size: 13px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .header-title {
+      font-size: 28px;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--cyan), #80cfff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 4px;
+    }
+    .header-sub {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    /* ── Phase bar ───────────────────────────────────────────── */
+    .phase-bar {
+      width: 100%;
+      max-width: 640px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--bdr);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    .phase-bar-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .phase-steps {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .ph {
+      flex: 1;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.07);
+      transition: background 0.5s, box-shadow 0.5s;
+    }
+    .ph.active { background: var(--cyan); box-shadow: 0 0 10px rgba(0,220,255,0.5); }
+    .ph.done   { background: rgba(0,220,255,0.35); }
+    .ph.alert  { background: var(--red);  box-shadow: 0 0 10px rgba(255,50,70,0.5);  }
+    .phase-desc {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      min-height: 20px;
+    }
+
+    /* ── Control buttons ─────────────────────────────────────── */
+    .controls {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+      max-width: 640px;
+    }
+    .ctrl-btn {
+      flex: 1;
+      padding: 22px 16px;
+      border-radius: 14px;
+      border: 1px solid;
+      background: rgba(255,255,255,0.03);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.25s ease;
+      font-family: var(--ui);
+      outline: none;
+    }
+    .ctrl-btn:hover   { transform: translateY(-2px); }
+    .ctrl-btn:active  { transform: translateY(0) scale(0.97); }
+    .ctrl-btn .btn-icon { font-size: 28px; line-height: 1; }
+    .ctrl-btn .btn-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .ctrl-btn .btn-desc {
+      font-size: 10px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    #btn-reset {
+      border-color: rgba(160,190,230,0.25);
+      color: var(--text);
+    }
+    #btn-reset:hover { background: rgba(100,160,255,0.08); border-color: rgba(100,160,255,0.4); }
+
+    #btn-jamming {
+      border-color: rgba(255,50,70,0.30);
+      color: var(--red);
+    }
+    #btn-jamming:hover { background: rgba(255,50,70,0.10); border-color: rgba(255,50,70,0.55); box-shadow: 0 0 24px rgba(255,50,70,0.15); }
+
+    #btn-skymesh {
+      border-color: rgba(0,220,255,0.25);
+      color: var(--cyan);
+    }
+    #btn-skymesh:hover { background: rgba(0,220,255,0.08); border-color: rgba(0,220,255,0.5); box-shadow: 0 0 24px rgba(0,220,255,0.15); }
+
+    /* Active state highlighting */
+    .ctrl-btn.is-active-state {
+      border-width: 1.5px;
+    }
+    #btn-jamming.is-active-state { background: rgba(255,50,70,0.12); border-color: var(--red); box-shadow: 0 0 24px rgba(255,50,70,0.2); }
+    #btn-skymesh.is-active-state { background: rgba(0,220,255,0.12); border-color: var(--cyan); box-shadow: 0 0 24px rgba(0,220,255,0.2); }
+
+    /* ── Status panel ───────────────────────────────────────── */
+    .status-panel {
+      width: 100%;
+      max-width: 640px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--bdr);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .status-item { display: flex; flex-direction: column; gap: 4px; }
+    .st-val {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .st-lbl {
+      font-size: 9px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.10em;
+    }
+
+    /* ── Economics quick-view ────────────────────────────────── */
+    .econ-quick {
+      width: 100%;
+      max-width: 640px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--bdr);
+      border-radius: 12px;
+      padding: 16px 20px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.5s, transform 0.5s;
+    }
+    .econ-quick.visible { opacity: 1; transform: translateY(0); }
+    .econ-quick-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .econ-quick-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 24px;
+    }
+    .eq-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .eq-lbl { font-size: 10px; color: var(--muted); }
+    .eq-val { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+    .eq-val.red   { color: var(--red);   }
+    .eq-val.green { color: var(--green); }
+
+    /* ── Feedback toast ─────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      opacity: 0;
+      background: rgba(0,220,255,0.15);
+      border: 1px solid rgba(0,220,255,0.4);
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 10px 22px;
+      border-radius: 8px;
+      backdrop-filter: blur(12px);
+      transition: all 0.35s cubic-bezier(0.22,1,0.36,1);
+      pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-logo">Airbus Fly Your Ideas 2026 · Presenter Control</div>
+  <div class="header-title">⬡ SkyMesh Control Panel</div>
+  <div class="header-sub">Open the main globe view at <code>localhost:3001</code> on the primary screen</div>
+</header>
+
+<!-- Phase bar -->
+<div class="phase-bar">
+  <div class="phase-bar-title">Presentation Phase</div>
+  <div class="phase-steps">
+    <div class="ph active" id="cp-ph-1"></div>
+    <div class="ph" id="cp-ph-2"></div>
+    <div class="ph" id="cp-ph-3"></div>
+    <div class="ph" id="cp-ph-4"></div>
+  </div>
+  <div class="phase-desc" id="cp-phase-desc">Phase 1 — Baseline Reality</div>
+</div>
+
+<!-- Control buttons -->
+<div class="controls">
+
+  <button class="ctrl-btn" id="btn-reset" onclick="trigger('reset')">
+    <div class="btn-icon">▶</div>
+    <div class="btn-label">Baseline</div>
+    <div class="btn-desc">Reset all state, restore SATCOM links, clear mesh</div>
+  </button>
+
+  <button class="ctrl-btn" id="btn-jamming" onclick="trigger('jamming')">
+    <div class="btn-icon">⚡</div>
+    <div class="btn-label">Inject Jamming</div>
+    <div class="btn-desc">Activate 300 NM EW dome over Baghdad FIR / UM688</div>
+  </button>
+
+  <button class="ctrl-btn" id="btn-skymesh" onclick="trigger('skymesh')">
+    <div class="btn-icon">◈</div>
+    <div class="btn-label">Activate SkyMesh</div>
+    <div class="btn-desc">Deploy autonomous MANET mesh — restores connectivity</div>
+  </button>
+
+</div>
+
+<!-- Live stats -->
+<div class="status-panel">
+  <div class="status-item">
+    <div class="st-val" id="cp-flights">—</div>
+    <div class="st-lbl">Active Flights</div>
+  </div>
+  <div class="status-item">
+    <div class="st-val" id="cp-jammed">—</div>
+    <div class="st-lbl">Dark Zone</div>
+  </div>
+  <div class="status-item">
+    <div class="st-val" id="cp-links">—</div>
+    <div class="st-lbl">Mesh Links</div>
+  </div>
+</div>
+
+<!-- Economics quick-view -->
+<div class="econ-quick" id="econ-quick">
+  <div class="econ-quick-title">Fleet Impact Summary</div>
+  <div class="econ-quick-grid">
+    <div class="eq-row">
+      <span class="eq-lbl">CO₂ Emitted</span>
+      <span class="eq-val red" id="cp-co2">0.00 t</span>
+    </div>
+    <div class="eq-row">
+      <span class="eq-lbl">CO₂ Prevented</span>
+      <span class="eq-val green" id="cp-co2-saved">0.00 t</span>
+    </div>
+    <div class="eq-row">
+      <span class="eq-lbl">Fuel Burned</span>
+      <span class="eq-val red" id="cp-fuel">0 gal</span>
+    </div>
+    <div class="eq-row">
+      <span class="eq-lbl">Fuel Saved</span>
+      <span class="eq-val green" id="cp-fuel-saved">0 gal</span>
+    </div>
+    <div class="eq-row">
+      <span class="eq-lbl">Fleet Cost Impact</span>
+      <span class="eq-val red" id="cp-cost">$0</span>
+    </div>
+    <div class="eq-row">
+      <span class="eq-lbl">SkyMesh Savings</span>
+      <span class="eq-val green" id="cp-cost-saved">$0</span>
+    </div>
+  </div>
+</div>
+
+<div id="toast">Command sent</div>
+
+<script>
+'use strict';
+
+let simState = 'NOMINAL';
+
+// ── Phase UI sync ──────────────────────────────────────────────────
+function syncPhaseUI(state) {
+  simState = state;
+  const desc = document.getElementById('cp-phase-desc');
+  const phs  = ['cp-ph-1','cp-ph-2','cp-ph-3','cp-ph-4'];
+
+  // Reset all buttons
+  ['btn-reset','btn-jamming','btn-skymesh'].forEach(id => {
+    document.getElementById(id).classList.remove('is-active-state');
+  });
+
+  if (state === 'NOMINAL') {
+    phs.forEach((id,i) => {
+      document.getElementById(id).className = 'ph' + (i===0?' active':'');
+    });
+    desc.textContent = 'Phase 1 — Baseline Reality: Nominal network, all SATCOM operational';
+    document.getElementById('btn-reset').classList.add('is-active-state');
+    document.getElementById('econ-quick').classList.remove('visible');
+  } else if (state === 'JAMMING') {
+    document.getElementById('cp-ph-1').className = 'ph done';
+    document.getElementById('cp-ph-2').className = 'ph alert';
+    document.getElementById('cp-ph-3').className = 'ph';
+    document.getElementById('cp-ph-4').className = 'ph';
+    desc.textContent = 'Phase 2 — Threat Injection: EW dome active, SATCOM dark, reroute cost accumulating';
+    document.getElementById('btn-jamming').classList.add('is-active-state');
+    document.getElementById('econ-quick').classList.add('visible');
+  } else if (state === 'SKYMESH') {
+    document.getElementById('cp-ph-1').className = 'ph done';
+    document.getElementById('cp-ph-2').className = 'ph done';
+    document.getElementById('cp-ph-3').className = 'ph active';
+    document.getElementById('cp-ph-4').className = 'ph';
+    desc.textContent = 'Phase 3 — SkyMesh Active: Autonomous MANET mesh formed, direct routes preserved';
+    document.getElementById('btn-skymesh').classList.add('is-active-state');
+    document.getElementById('econ-quick').classList.add('visible');
+  }
+}
+
+// ── Toast notification ─────────────────────────────────────────────
+function showToast(msg, color = 'var(--cyan)') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.color       = color;
+  t.style.borderColor = color;
+  t.style.background  = color.replace('--cyan','').replace('var(','').replace(')','') === color
+    ? `${color}22`
+    : `rgba(0,220,255,0.10)`;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── Trigger simulation events ──────────────────────────────────────
+async function trigger(event) {
+  const labels = { reset: 'BASELINE', jamming: 'INJECT JAMMING', skymesh: 'ACTIVATE SKYMESH' };
+  const colors  = { reset: 'var(--text)', jamming: 'var(--red)', skymesh: 'var(--cyan)' };
+  try {
+    const r = await fetch(`/event/${event}`, {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : '{}',
+    });
+    const data = await r.json();
+    if (data.ok) {
+      showToast(`✓ ${labels[event]}`, colors[event]);
+      syncPhaseUI(data.state);
+    }
+  } catch (e) {
+    showToast('⚠ Server unreachable — check localhost:3001', 'var(--red)');
+  }
+}
+
+// ── WebSocket for live metrics ─────────────────────────────────────
+function connectWS() {
+  const ws = new WebSocket(`ws://${location.host}`);
+
+  ws.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.type === 'STATE_CHANGE') {
+      syncPhaseUI(msg.state);
+      return;
+    }
+    if (msg.type !== 'UPDATE') return;
+
+    const m = msg.metrics;
+    document.getElementById('cp-flights').textContent = m.totalFlights;
+    document.getElementById('cp-jammed').textContent  = m.jammedCount;
+    document.getElementById('cp-links').textContent   = m.linkCount;
+
+    const e = m.economics;
+    if (e) {
+      document.getElementById('cp-co2').textContent        = e.co2Tonnes.toFixed(2)   + ' t';
+      document.getElementById('cp-co2-saved').textContent  = e.co2Prevented.toFixed(2)+ ' t';
+      document.getElementById('cp-fuel').textContent       = Math.round(e.fuelGallons).toLocaleString() + ' gal';
+      document.getElementById('cp-fuel-saved').textContent = Math.round(e.fuelSaved).toLocaleString()   + ' gal';
+      document.getElementById('cp-cost').textContent       = '$' + Math.round(e.delayCostUsd).toLocaleString();
+      document.getElementById('cp-cost-saved').textContent = '$' + Math.round(e.costSaved).toLocaleString();
+    }
+
+    // Sync state from server
+    if (msg.state !== simState) syncPhaseUI(msg.state);
+  };
+
+  ws.onclose = () => setTimeout(connectWS, 3000);
+}
+
+connectWS();
+</script>
+</body>
+</html>

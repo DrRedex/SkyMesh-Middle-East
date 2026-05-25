@@ -1,0 +1,15 @@
+{
+  "name": "skymesh-digital-twin",
+  "version": "1.0.0",
+  "description": "SkyMesh — Autonomous Self-Healing Mesh Network Digital Twin for Airbus Fly Your Ideas 2026",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": ["aviation", "MANET", "digital-twin", "CesiumJS", "aerospace", "5GHz"],
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.16.0"
+  }
+}
